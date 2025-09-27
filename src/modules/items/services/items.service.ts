@@ -2,13 +2,10 @@ import {
   Injectable,
   NotFoundException,
   Logger,
-  Inject,
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cache } from 'cache-manager';
 import { Item } from '../entities/item.entity';
 import { CreateItemDto } from '../dto/create-item.dto';
 import { UpdateItemDto } from '../dto/update-item.dto';
@@ -24,8 +21,6 @@ export class ItemsService {
   constructor(
     @InjectRepository(Item)
     private itemsRepository: Repository<Item>,
-    @Inject(CACHE_MANAGER)
-    private cacheManager: Cache,
     private minioService: MinioService,
   ) {}
 
@@ -57,7 +52,6 @@ export class ItemsService {
 
     const savedItem = await this.itemsRepository.save(item);
 
-    await this.clearItemsCache();
 
     this.logger.log('Produto criado com sucesso: ', { id: savedItem.id });
     return savedItem;
@@ -65,13 +59,6 @@ export class ItemsService {
 
   async findAll(paginationDto: PaginationDto): Promise<PaginatedResponseDto> {
     const { page, limit } = paginationDto;
-    const cacheKey = `items:page:${page}:limit:${limit}`;
-
-    const cachedResult = await this.cacheManager.get<PaginatedResponseDto>(cacheKey);
-    if (cachedResult) {
-      this.logger.log('Produtos recuperados no cache', { page, limit });
-      return cachedResult;
-    }
 
     const [items, total] = await this.itemsRepository.findAndCount({
       skip: (page - 1) * limit,
@@ -89,8 +76,6 @@ export class ItemsService {
       },
     };
 
-    await this.cacheManager.set(cacheKey, result, 300000);
-
     this.logger.log('Produtos recuperado do banco de dados', { page, limit, total });
     return result;
   }
@@ -100,14 +85,6 @@ export class ItemsService {
       throw new BadRequestException('Formato do ID inválido');
     }
 
-    const cacheKey = `item:${id}`;
-
-    const cachedItem = await this.cacheManager.get<Item>(cacheKey);
-    if (cachedItem) {
-      this.logger.log('Produtos recupado do cache', { id });
-      return cachedItem;
-    }
-
     const item = await this.itemsRepository.findOne({
       where: { _id: new ObjectId(id) },
     });
@@ -115,8 +92,6 @@ export class ItemsService {
     if (!item) {
       throw new NotFoundException(`ID do produto ${id} não existe`);
     }
-
-    await this.cacheManager.set(cacheKey, item, 300000);
 
     this.logger.log('Produto recupado do banco de dados', { id });
     return item;
@@ -167,9 +142,6 @@ export class ItemsService {
       where: { _id: new ObjectId(id) },
     });
 
-    await this.clearItemCache(id);
-    await this.clearItemsCache();
-
     this.logger.log('Produto atualizado com sucesso', { id });
     return updatedItem;
   }
@@ -196,39 +168,8 @@ export class ItemsService {
       throw new NotFoundException(`ID do produto ${id} não existe`);
     }
 
-    await this.clearItemCache(id);
-    await this.clearItemsCache();
-
     this.logger.log('Produto deletado com sucesso', { id });
   }
 
-  private async clearItemCache(id: string): Promise<void> {
-    await this.cacheManager.del(`item:${id}`);
-  }
 
-  private async clearItemsCache(): Promise<void> {
-    try {
-
-      const store = (this.cacheManager as any).store;
-      if (store && store.client) {
-        const redisClient = store.client;
-
-        const keys = await redisClient.keys('items:page:*');
-        if (keys && keys.length > 0) {
-
-          await redisClient.del(...keys);
-          this.logger.log(`Cache de paginação ${keys.length} limpo com sucesso.`);
-        }
-      } else {
-
-        const keys = await (store as any).keys?.('items:page:*');
-        if (keys && keys.length > 0) {
-          await Promise.all(keys.map((key) => this.cacheManager.del(key)));
-        }
-      }
-    } catch (error) {
-      this.logger.warn('Falha ao limpar o cache', error);
-
-    }
-  }
 }

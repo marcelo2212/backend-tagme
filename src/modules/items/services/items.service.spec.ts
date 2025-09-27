@@ -1,8 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Repository } from 'typeorm';
-import { Cache } from 'cache-manager';
 import { ItemsService } from './items.service';
 import { Item } from '../entities/item.entity';
 import { MinioService } from '../../../config/minio.service';
@@ -20,14 +18,6 @@ const mockRepository = () => ({
   delete: jest.fn(),
 });
 
-const mockCacheManager = () => ({
-  get: jest.fn(),
-  set: jest.fn(),
-  del: jest.fn(),
-  store: {
-    keys: jest.fn(),
-  },
-});
 
 const mockMinioService = () => ({
   uploadFile: jest.fn(),
@@ -38,7 +28,6 @@ const mockMinioService = () => ({
 describe('ItemsService', () => {
   let service: ItemsService;
   let repository: Repository<Item>;
-  let cacheManager: Cache;
   let minioService: MinioService;
 
   beforeEach(async () => {
@@ -50,10 +39,6 @@ describe('ItemsService', () => {
           useValue: mockRepository(),
         },
         {
-          provide: CACHE_MANAGER,
-          useValue: mockCacheManager(),
-        },
-        {
           provide: MinioService,
           useValue: mockMinioService(),
         },
@@ -62,7 +47,6 @@ describe('ItemsService', () => {
 
     service = module.get<ItemsService>(ItemsService);
     repository = module.get<Repository<Item>>(getRepositoryToken(Item));
-    cacheManager = module.get<Cache>(CACHE_MANAGER);
     minioService = module.get<MinioService>(MinioService);
   });
 
@@ -88,7 +72,6 @@ describe('ItemsService', () => {
 
       jest.spyOn(repository, 'create').mockReturnValue(mockItem as any);
       jest.spyOn(repository, 'save').mockResolvedValue(mockItem as any);
-      jest.spyOn(cacheManager as any, 'store').mockReturnValue({ keys: jest.fn().mockResolvedValue([]) });
 
       const result = await service.create(createItemDto);
 
@@ -126,7 +109,6 @@ describe('ItemsService', () => {
       jest.spyOn(minioService, 'uploadFile').mockResolvedValue(imageUrl);
       jest.spyOn(repository, 'create').mockReturnValue(mockItem as any);
       jest.spyOn(repository, 'save').mockResolvedValue(mockItem as any);
-      jest.spyOn(cacheManager as any, 'store').mockReturnValue({ keys: jest.fn().mockResolvedValue([]) });
 
       const result = await service.create(createItemDto, mockFile);
 
@@ -157,9 +139,7 @@ describe('ItemsService', () => {
         },
       ];
 
-      jest.spyOn(cacheManager, 'get').mockResolvedValue(null);
       jest.spyOn(repository, 'findAndCount').mockResolvedValue([mockItems as any, 2]);
-      jest.spyOn(cacheManager, 'set').mockResolvedValue(undefined);
 
       const result = await service.findAll(paginationDto);
 
@@ -178,22 +158,6 @@ describe('ItemsService', () => {
         },
       });
     });
-
-    it('should return cached result when available', async () => {
-      const paginationDto = { page: 1, limit: 10 };
-      const cachedResult = {
-        data: [],
-        pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
-      };
-
-      jest.spyOn(cacheManager, 'get').mockResolvedValue(cachedResult);
-
-      const result = await service.findAll(paginationDto);
-
-      expect(cacheManager.get).toHaveBeenCalledWith('items:page:1:limit:10');
-      expect(repository.findAndCount).not.toHaveBeenCalled();
-      expect(result).toEqual(cachedResult);
-    });
   });
 
   describe('findOne', () => {
@@ -206,9 +170,7 @@ describe('ItemsService', () => {
         urlImagem: '',
       };
 
-      jest.spyOn(cacheManager, 'get').mockResolvedValue(null);
       jest.spyOn(repository, 'findOne').mockResolvedValue(mockItem as any);
-      jest.spyOn(cacheManager, 'set').mockResolvedValue(undefined);
 
       const result = await service.findOne(id);
 
@@ -221,7 +183,6 @@ describe('ItemsService', () => {
     it('should throw NotFoundException when item not found', async () => {
       const id = new ObjectId().toHexString();
 
-      jest.spyOn(cacheManager, 'get').mockResolvedValue(null);
       jest.spyOn(repository, 'findOne').mockResolvedValue(null);
 
       await expect(service.findOne(id)).rejects.toThrow(NotFoundException);
@@ -256,8 +217,6 @@ describe('ItemsService', () => {
       jest.spyOn(service, 'findOne').mockResolvedValue(existingItem as any);
       jest.spyOn(repository, 'update').mockResolvedValue({ affected: 1 } as any);
       jest.spyOn(repository, 'findOne').mockResolvedValue(updatedItem as any);
-      jest.spyOn(cacheManager, 'del').mockResolvedValue(undefined);
-      jest.spyOn(cacheManager as any, 'store').mockReturnValue({ keys: jest.fn().mockResolvedValue([]) });
 
       const result = await service.update(id, updateItemDto);
 
@@ -281,8 +240,6 @@ describe('ItemsService', () => {
 
       jest.spyOn(service, 'findOne').mockResolvedValue(existingItem as any);
       jest.spyOn(repository, 'delete').mockResolvedValue({ affected: 1 } as any);
-      jest.spyOn(cacheManager, 'del').mockResolvedValue(undefined);
-      jest.spyOn(cacheManager as any, 'store').mockReturnValue({ keys: jest.fn().mockResolvedValue([]) });
 
       await service.remove(id);
 

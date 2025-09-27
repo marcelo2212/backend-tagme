@@ -1,13 +1,12 @@
 # TagMe Backend
 
-Sistema backend para gerenciamento de produtos desenvolvido com NestJS, TypeORM, MongoDB e cache com Redis. Inclui upload de imagens para MinIO, sistema de logs com Winston, documentação automática com Swagger, monitoramento com Prometheus e Grafana.
+Sistema backend para gerenciamento de produtos desenvolvido com NestJS, TypeORM, MongoDB. Inclui upload de imagens para MinIO, sistema de logs com Winston, documentação automática com Swagger, monitoramento com Prometheus e Grafana.
 
 ## Tecnologias Utilizadas
 
 - **NestJS** - Framework Node.js para construção de aplicações escaláveis
 - **TypeORM** - ORM para TypeScript e JavaScript
 - **MongoDB** - Banco de dados NoSQL orientado a documentos
-- **Redis** - Sistema de cache em memória
 - **MinIO** - Armazenamento de objetos compatível com S3
 - **Winston** - Biblioteca de logging
 - **Swagger** - Documentação automática da API
@@ -31,7 +30,7 @@ Sistema backend para gerenciamento de produtos desenvolvido com NestJS, TypeORM,
 
 ### Upload de Imagens
 - Upload seguro de imagens para MinIO
-- Validação de tipos de arquivo (JPEG, PNG, GIF, WebP)
+- Validação de tipos de arquivo (JPEG, PNG)
 - Limitação de tamanho máximo (5MB)
 - URLs públicas para acesso às imagens
 
@@ -85,11 +84,6 @@ Crie um arquivo `.env` baseado no `.env.exemplo`:
 # Database
 DATABASE_URL=mongodb://localhost:27017/tagme
 
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-
 # MinIO
 MINIO_ENDPOINT=localhost
 MINIO_PORT=9000
@@ -132,7 +126,6 @@ Após executar o `docker-compose up`, os seguintes serviços estarão disponíve
 | API Principal | 3000 | http://localhost:3000 |
 | Documentação Swagger | 3000 | http://localhost:3000/api/docs |
 | MongoDB | 27017 | mongodb://localhost:27017 |
-| Redis | 6379 | localhost:6379 |
 | MinIO | 9000 | http://localhost:9000 |
 | MinIO Console | 9001 | http://localhost:9001 |
 | Prometheus | 9090 | http://localhost:9090 |
@@ -148,7 +141,6 @@ Após executar o `docker-compose up`, os seguintes serviços estarão disponíve
 ### Pré-requisitos
 - Node.js 18+
 - MongoDB
-- Redis
 - MinIO
 
 ### Instalação

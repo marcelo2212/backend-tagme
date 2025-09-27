@@ -8,8 +8,6 @@ services:
     environment:
       - NODE_ENV=production
       - DATABASE_URL=mongodb://mongo:27017/tagme
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
       - MINIO_ENDPOINT=minio
       - MINIO_PORT=9000
       - MINIO_PUBLIC_ENDPOINT=localhost
@@ -19,7 +17,6 @@ services:
       - MINIO_BUCKET_NAME=tagme-images
     depends_on:
       - mongo
-      - redis
       - minio
     restart: unless-stopped
     volumes:
@@ -31,14 +28,6 @@ services:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
-    restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
     restart: unless-stopped
 
   minio:
@@ -87,7 +76,6 @@ services:
 
 volumes:
   mongo_data:
-  redis_data:
   minio_data:
   prometheus_data:
   grafana_data:

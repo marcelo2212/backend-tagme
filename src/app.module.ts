@@ -1,12 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CacheModule } from '@nestjs/cache-manager';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
-import { redisStore } from 'cache-manager-redis-store';
 
 import databaseConfig from './config/database.config';
-import redisConfig from './config/redis.config';
 import minioConfig from './config/minio.config';
 import appConfig from './config/app.config';
 
@@ -21,7 +18,7 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, redisConfig, minioConfig, appConfig],
+      load: [databaseConfig, minioConfig, appConfig],
     }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -33,22 +30,6 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
       }),
       inject: [ConfigService],
-    }),
-    CacheModule.registerAsync({
-      imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => {
-        const redisConf = configService.get('redis');
-        return {
-          store: redisStore as any,
-          socket: {
-            host: redisConf.host,
-            port: redisConf.port,
-          },
-          ...(redisConf.password && { password: redisConf.password }),
-        };
-      },
-      inject: [ConfigService],
-      isGlobal: true,
     }),
     ItemsModule,
     MetricsModule,
